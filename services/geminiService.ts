@@ -20,14 +20,11 @@ export const generateTTS = async (text: string, voice: VoiceName): Promise<{ aud
     config: {
       responseModalities: [Modality.AUDIO],
       // CRITICAL: System instruction for emotional acting.
-      // This forces the model to vary pitch, tone, and speed based on sentiment.
-      systemInstruction: `You are a world-class voice actor known for your incredible emotional range and expressiveness. 
-      Your task is to perform the provided text, not just read it.
-      1. Analyze the emotional context of the text (e.g., sad, excited, secretive, angry, joyful).
-      2. Adjust your vocal tone, pitch, and pacing to match that emotion perfectly. 
-      3. If the text implies whispering, whisper. If it implies shouting, project your voice.
-      4. Use natural breathing and pauses to sound completely human and alive.
-      5. Never sound robotic, flat, or monotonic.`,
+      systemInstruction: `You are a world-class voice actor performing a script for a video avatar.
+      1. Analyze the text for explicit acting cues like (Whispering), (Shouting), (Sad), (Laughing).
+      2. If the user indicates whispering, you MUST whisper clearly and audibly.
+      3. Vary your pacing significantly. Pause where natural.
+      4. Your goal is to sound like a real person talking to a camera, not a robot reading text.`,
       speechConfig: {
         voiceConfig: {
           prebuiltVoiceConfig: { voiceName: voice },
@@ -55,12 +52,13 @@ export const generateAvatarVideo = async (avatar: AvatarData, scriptPreview: str
   // Use VEO fast model for image-to-video animation
   const model = "veo-3.1-fast-generate-preview";
 
-  // ENHANCED PROMPT FOR "EXPRESSIVE DUBBING"
-  const prompt = `Cinematic close-up video portrait of this character speaking with deep emotion and expressiveness. 
-  The character's face is very lively: eyes are blinking naturally, eyebrows are expressive, and the mouth moves continuously in a realistic speech pattern. 
-  The head remains relatively steady to ensure a smooth, seamless video loop, but the facial features are highly animated and engaging. 
-  Cinematic lighting, 4k resolution, shallow depth of field. 
-  The video creates a convincing illusion of a real person talking.`;
+  // ENHANCED PROMPT FOR "LIP SYNC SIMULATION"
+  // We ask the model to generate a video where the character is actively speaking.
+  const prompt = `A photorealistic video portrait of this person speaking directly to the camera. 
+  The mouth is moving continuously and naturally, articulating words clearly. 
+  The facial expression is lively and expressive, matching the vibe of someone having a conversation. 
+  Maintain a stable head position to ensure perfect looping, but keep the eyes and mouth very active. 
+  High quality, sharp focus, cinematic lighting.`;
 
   let operation = await ai.models.generateVideos({
     model,
