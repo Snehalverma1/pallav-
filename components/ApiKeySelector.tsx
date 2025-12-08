@@ -9,17 +9,24 @@ interface ApiKeySelectorProps {
 const ApiKeySelector: React.FC<ApiKeySelectorProps> = ({ onReady, forceReset = false }) => {
   const [checking, setChecking] = useState(true);
   const [isAiStudioEnv, setIsAiStudioEnv] = useState(false);
+  const [showManualInput, setShowManualInput] = useState(false);
+  const [manualKey, setManualKey] = useState('');
 
   const checkKey = async () => {
-    // 1. First, check if a valid API Key is already injected via Environment Variables (Vercel)
-    // We skip this check if "forceReset" is true (user wants to change key)
+    // 1. Check if a valid API Key is already injected via Environment Variables
     if (!forceReset && process.env.API_KEY && process.env.API_KEY.length > 5 && !process.env.API_KEY.includes("PLACEHOLDER")) {
-      // Key found in Env Vars! Access granted immediately.
       onReady();
       return;
     }
 
-    // 2. Check for Google AI Studio Environment (only works inside Google's editor)
+    // 2. Check Local Storage (Fallback for manual entry)
+    const storedKey = localStorage.getItem('gemini_api_key');
+    if (!forceReset && storedKey && storedKey.length > 10) {
+      onReady();
+      return;
+    }
+
+    // 3. Check for Google AI Studio Environment
     try {
       if (window.aistudio) {
         setIsAiStudioEnv(true);
@@ -32,7 +39,7 @@ const ApiKeySelector: React.FC<ApiKeySelectorProps> = ({ onReady, forceReset = f
       console.error("Error checking AI Studio context:", e);
     }
     
-    // If neither, we show the UI to ask for help
+    // If neither, we show the UI
     setChecking(false);
   };
 
@@ -46,12 +53,21 @@ const ApiKeySelector: React.FC<ApiKeySelectorProps> = ({ onReady, forceReset = f
         await window.aistudio.openSelectKey();
         onReady();
       } else {
-        // Fallback for standard web deployment
-        alert("This button only works inside Google AI Studio.\n\nFor Vercel/Web: Go to your Vercel Project Settings > Environment Variables and add 'API_KEY'.");
+        alert("This feature is only available in Google AI Studio.");
       }
     } catch (e) {
       console.error("Selection failed", e);
     }
+  };
+
+  const handleManualSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (manualKey.length < 20) {
+      alert("Please enter a valid API Key.");
+      return;
+    }
+    localStorage.setItem('gemini_api_key', manualKey);
+    onReady();
   };
 
   if (checking) {
@@ -73,40 +89,70 @@ const ApiKeySelector: React.FC<ApiKeySelectorProps> = ({ onReady, forceReset = f
         <h1 className="text-2xl font-bold mb-4">
           API Key Required
         </h1>
-        
-        <div className="text-gray-400 mb-8 text-left space-y-4">
-          <p className="text-center">To use GenAvatar Studio on the web, you must provide your own Google Gemini API Key.</p>
-          
-          <div className="p-5 bg-gray-900 rounded-xl border border-gray-800 text-sm shadow-inner">
-            <p className="font-bold text-gray-200 mb-3 border-b border-gray-800 pb-2">Setup Instructions:</p>
-            <ol className="list-decimal pl-4 space-y-3 text-gray-400">
-              <li>
-                <span>Get a free/paid key from Google:</span>
-                <a 
-                  href="https://aistudio.google.com/app/apikey" 
-                  target="_blank" 
-                  className="block mt-2 text-center py-2 bg-gray-800 hover:bg-gray-700 text-white rounded-lg transition-colors border border-gray-700 font-semibold"
-                >
-                  <i className="fa-brands fa-google mr-2"></i> Get API Key
-                </a>
-              </li>
-              <li>Go to your <b>Vercel Project Settings</b>.</li>
-              <li>Navigate to <b>Environment Variables</b>.</li>
-              <li>Add a new variable:
-                <div className="mt-2 font-mono bg-black/30 p-2 rounded text-xs select-all">
-                  <div className="text-primary-300">Key: API_KEY</div>
-                  <div className="text-gray-500">Value: [Paste your key here]</div>
-                </div>
-              </li>
-              <li><b>Redeploy</b> your application for changes to take effect.</li>
-            </ol>
-          </div>
-        </div>
 
-        {isAiStudioEnv && (
+        {showManualInput ? (
+          <form onSubmit={handleManualSubmit} className="text-left animate-fade-in">
+            <label className="block text-sm font-medium text-gray-300 mb-2">Paste your Gemini API Key</label>
+            <input 
+              type="text" 
+              value={manualKey}
+              onChange={(e) => setManualKey(e.target.value)}
+              placeholder="AIzaSy..."
+              className="w-full bg-gray-900 border border-gray-700 rounded-xl px-4 py-3 mb-4 text-white focus:ring-2 focus:ring-primary-500 focus:outline-none"
+            />
+            <button 
+              type="submit"
+              className="w-full py-3 bg-primary-600 hover:bg-primary-500 rounded-xl font-bold transition-colors"
+            >
+              Save & Continue
+            </button>
+            <button 
+              type="button"
+              onClick={() => setShowManualInput(false)}
+              className="w-full py-2 mt-2 text-sm text-gray-400 hover:text-white"
+            >
+              Cancel
+            </button>
+          </form>
+        ) : (
+          <div className="text-gray-400 mb-8 text-left space-y-4">
+            <p className="text-center">To use GenAvatar Studio on the web, you must provide your own Google Gemini API Key.</p>
+            
+            <div className="p-5 bg-gray-900 rounded-xl border border-gray-800 text-sm shadow-inner">
+              <p className="font-bold text-gray-200 mb-3 border-b border-gray-800 pb-2">Setup Instructions:</p>
+              <ol className="list-decimal pl-4 space-y-3 text-gray-400">
+                <li>
+                  <span>Get a key from Google:</span>
+                  <a 
+                    href="https://aistudio.google.com/app/apikey" 
+                    target="_blank" 
+                    className="block mt-2 text-center py-2 bg-gray-800 hover:bg-gray-700 text-white rounded-lg transition-colors border border-gray-700 font-semibold"
+                  >
+                    <i className="fa-brands fa-google mr-2"></i> Get API Key
+                  </a>
+                </li>
+                <li>Go to Vercel Settings &gt; Environment Variables.</li>
+                <li>Add <code>API_KEY</code> with your value.</li>
+                <li>Redeploy.</li>
+              </ol>
+            </div>
+
+            <div className="text-center pt-2">
+              <p className="text-sm text-gray-500 mb-3">Deployment issue? Enter key manually to bypass.</p>
+              <button 
+                onClick={() => setShowManualInput(true)}
+                className="text-primary-400 hover:text-primary-300 underline font-medium"
+              >
+                Enter Key Manually
+              </button>
+            </div>
+          </div>
+        )}
+
+        {isAiStudioEnv && !showManualInput && (
             <button
             onClick={handleSelectKey}
-            className="w-full py-3 px-6 bg-gray-800 hover:bg-gray-700 rounded-xl font-semibold transition-all border border-gray-700"
+            className="w-full py-3 px-6 bg-gray-800 hover:bg-gray-700 rounded-xl font-semibold transition-all border border-gray-700 mt-4"
             >
             I'm inside AI Studio (Debug)
             </button>

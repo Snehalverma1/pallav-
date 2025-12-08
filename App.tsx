@@ -150,7 +150,7 @@ const App: React.FC = () => {
       
       // Handle "Requested entity was not found" (404) explicitly
       if (msg.includes("Requested entity was not found") || msg.includes("404")) {
-        setErrorMsg("The selected Google Cloud Project does not have access to the 'Veo' model. This often happens if billing is not enabled or the project is not allowlisted.");
+        setErrorMsg("The selected API Key/Project does not have access to the 'Veo' video model. This usually means billing is not enabled or the project is restricted.");
         setAppState(AppState.ERROR);
         return;
       }
@@ -173,6 +173,8 @@ const App: React.FC = () => {
 
   const handleChangeKey = () => {
     setForceKeyReset(true);
+    // Clear the stored key so the user is forced to enter a new one
+    localStorage.removeItem('gemini_api_key');
     setAppState(AppState.API_CHECK);
     setErrorMsg(null);
   };

@@ -5,7 +5,17 @@ import { decodeBase64, decodeAudioData } from "./audioUtils";
 
 // Function to get a fresh AI instance (handling potential key changes)
 const getAIClient = () => {
-  return new GoogleGenAI({ apiKey: process.env.API_KEY });
+  // Priority: 
+  // 1. Environment Variable (Build time)
+  // 2. Local Storage (Manual entry by user)
+  const apiKey = process.env.API_KEY || localStorage.getItem('gemini_api_key') || '';
+  
+  if (!apiKey) {
+    // This will be caught by the UI error handler
+    throw new Error("API Key is missing. Please configure it in settings or enter it manually.");
+  }
+
+  return new GoogleGenAI({ apiKey });
 };
 
 export const generateTTS = async (text: string, voice: VoiceName): Promise<{ audioBuffer: AudioBuffer, rawData: Uint8Array }> => {
@@ -89,7 +99,10 @@ export const generateAvatarVideo = async (avatar: AvatarData, scriptPreview: str
   }
 
   // Fetch the actual video blob using the URI + API Key
-  const videoFetchResponse = await fetch(`${videoUri}&key=${process.env.API_KEY}`);
+  // Note: We need to append the key manually for the fetch, ensuring we use the one we have available
+  const currentKey = process.env.API_KEY || localStorage.getItem('gemini_api_key') || '';
+  const videoFetchResponse = await fetch(`${videoUri}&key=${currentKey}`);
+  
   if (!videoFetchResponse.ok) {
      throw new Error("Failed to download generated video file");
   }
