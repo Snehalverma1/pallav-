@@ -1,3 +1,4 @@
+
 import React, { useRef, useState } from 'react';
 import { AvatarData } from '../types';
 
@@ -90,7 +91,9 @@ const AvatarUpload: React.FC<AvatarUploadProps> = ({ onAvatarSelect, selectedAva
                 <i className="fa-solid fa-cloud-arrow-up text-2xl"></i>
              </div>
              <p className="text-gray-300 font-medium">Click to upload or drag & drop</p>
-             <p className="text-gray-500 text-sm mt-2">Recommended: High quality portrait (1:1 or 9:16)</p>
+             <p className="text-gray-500 text-sm mt-2">
+                <b>Pro Tip for Dubbing:</b> Use a front-facing image looking directly at the camera.
+             </p>
           </div>
         )}
         <input 

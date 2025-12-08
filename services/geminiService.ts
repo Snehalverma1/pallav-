@@ -1,3 +1,4 @@
+
 import { GoogleGenAI, Modality } from "@google/genai";
 import { AvatarData, VoiceName } from "../types";
 import { decodeBase64, decodeAudioData } from "./audioUtils";
@@ -7,7 +8,7 @@ const getAIClient = () => {
   return new GoogleGenAI({ apiKey: process.env.API_KEY });
 };
 
-export const generateTTS = async (text: string, voice: VoiceName): Promise<AudioBuffer> => {
+export const generateTTS = async (text: string, voice: VoiceName): Promise<{ audioBuffer: AudioBuffer, rawData: Uint8Array }> => {
   const ai = getAIClient();
   
   // Use the TTS model
@@ -18,6 +19,15 @@ export const generateTTS = async (text: string, voice: VoiceName): Promise<Audio
     contents: [{ parts: [{ text }] }],
     config: {
       responseModalities: [Modality.AUDIO],
+      // CRITICAL: System instruction for emotional acting.
+      // This forces the model to vary pitch, tone, and speed based on sentiment.
+      systemInstruction: `You are a world-class voice actor known for your incredible emotional range and expressiveness. 
+      Your task is to perform the provided text, not just read it.
+      1. Analyze the emotional context of the text (e.g., sad, excited, secretive, angry, joyful).
+      2. Adjust your vocal tone, pitch, and pacing to match that emotion perfectly. 
+      3. If the text implies whispering, whisper. If it implies shouting, project your voice.
+      4. Use natural breathing and pauses to sound completely human and alive.
+      5. Never sound robotic, flat, or monotonic.`,
       speechConfig: {
         voiceConfig: {
           prebuiltVoiceConfig: { voiceName: voice },
@@ -34,22 +44,23 @@ export const generateTTS = async (text: string, voice: VoiceName): Promise<Audio
 
   const audioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
   const audioBytes = decodeBase64(base64Audio);
-  
-  return await decodeAudioData(audioBytes, audioContext);
+  const audioBuffer = await decodeAudioData(audioBytes, audioContext);
+
+  return { audioBuffer, rawData: audioBytes };
 };
 
-export const generateAvatarVideo = async (avatar: AvatarData, scriptPreview: string): Promise<string> => {
+export const generateAvatarVideo = async (avatar: AvatarData, scriptPreview: string): Promise<{ videoUrl: string, videoBlob: Blob }> => {
   const ai = getAIClient();
   
   // Use VEO fast model for image-to-video animation
-  // This is more reliable for single-image animation tasks than the referenceImages workflow
   const model = "veo-3.1-fast-generate-preview";
 
-  // Prompt heavily emphasizes mouth movement to simulate lip-sync
-  const prompt = `Cinematic close-up video of this character speaking directly to the viewer. 
-  The character is animated with natural facial expressions, continuous mouth movements, and lip articulation consistent with speaking a sentence.
-  Keep the head position relatively stable but expressive. High resolution, photorealistic.
-  Topic: ${scriptPreview.substring(0, 150)}`;
+  // ENHANCED PROMPT FOR "EXPRESSIVE DUBBING"
+  const prompt = `Cinematic close-up video portrait of this character speaking with deep emotion and expressiveness. 
+  The character's face is very lively: eyes are blinking naturally, eyebrows are expressive, and the mouth moves continuously in a realistic speech pattern. 
+  The head remains relatively steady to ensure a smooth, seamless video loop, but the facial features are highly animated and engaging. 
+  Cinematic lighting, 4k resolution, shallow depth of field. 
+  The video creates a convincing illusion of a real person talking.`;
 
   let operation = await ai.models.generateVideos({
     model,
@@ -84,5 +95,7 @@ export const generateAvatarVideo = async (avatar: AvatarData, scriptPreview: str
   }
   
   const videoBlob = await videoFetchResponse.blob();
-  return URL.createObjectURL(videoBlob);
+  const videoUrl = URL.createObjectURL(videoBlob);
+  
+  return { videoUrl, videoBlob };
 };
