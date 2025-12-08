@@ -22,7 +22,7 @@ export const generateTTS = async (text: string, voice: VoiceName): Promise<{ aud
       // CRITICAL: System instruction for emotional acting.
       systemInstruction: `You are a world-class voice actor performing a script for a video avatar.
       1. Analyze the text for explicit acting cues like (Whispering), (Shouting), (Sad), (Laughing).
-      2. If the user indicates whispering, you MUST whisper clearly and audibly.
+      2. If the user indicates (Whispering), you MUST whisper clearly and audibly. This is a hard requirement.
       3. Vary your pacing significantly. Pause where natural.
       4. Your goal is to sound like a real person talking to a camera, not a robot reading text.`,
       speechConfig: {
@@ -54,11 +54,13 @@ export const generateAvatarVideo = async (avatar: AvatarData, scriptPreview: str
 
   // ENHANCED PROMPT FOR "LIP SYNC SIMULATION"
   // We ask the model to generate a video where the character is actively speaking.
+  // We emphasize "continuous mouth movement" to ensure the loop looks like talking.
   const prompt = `A photorealistic video portrait of this person speaking directly to the camera. 
-  The mouth is moving continuously and naturally, articulating words clearly. 
-  The facial expression is lively and expressive, matching the vibe of someone having a conversation. 
-  Maintain a stable head position to ensure perfect looping, but keep the eyes and mouth very active. 
-  High quality, sharp focus, cinematic lighting.`;
+  The subject is engaging in conversation. 
+  The mouth is moving continuously and distinctly, articulating words.
+  The eyes are blinking naturally.
+  The head moves slightly for realism.
+  Cinematic lighting, 4k quality, sharp focus.`;
 
   let operation = await ai.models.generateVideos({
     model,
