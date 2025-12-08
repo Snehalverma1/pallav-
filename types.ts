@@ -71,5 +71,6 @@ declare global {
   interface Window {
     webkitAudioContext: typeof AudioContext;
     Razorpay: any;
+    aistudio?: AIStudio;
   }
 }
