@@ -19,12 +19,14 @@ export const generateTTS = async (text: string, voice: VoiceName): Promise<{ aud
     contents: [{ parts: [{ text }] }],
     config: {
       responseModalities: [Modality.AUDIO],
-      // CRITICAL: System instruction for emotional acting.
+      // CRITICAL: System instruction for emotional acting and WHISPERING
       systemInstruction: `You are a world-class voice actor performing a script for a video avatar.
-      1. Analyze the text for explicit acting cues like (Whispering), (Shouting), (Sad), (Laughing).
-      2. If the user indicates (Whispering), you MUST whisper clearly and audibly. This is a hard requirement.
-      3. Vary your pacing significantly. Pause where natural.
-      4. Your goal is to sound like a real person talking to a camera, not a robot reading text.`,
+      
+      RULES:
+      1. If the user writes "(Whispering)" or context implies a secret, you MUST WHISPER. This is mandatory.
+      2. If the user writes "(Shouting)", you must project your voice.
+      3. Focus on natural breathiness and pacing.
+      4. Do not act like a robot. Act like a human speaking to a camera.`,
       speechConfig: {
         voiceConfig: {
           prebuiltVoiceConfig: { voiceName: voice },
@@ -52,15 +54,13 @@ export const generateAvatarVideo = async (avatar: AvatarData, scriptPreview: str
   // Use VEO fast model for image-to-video animation
   const model = "veo-3.1-fast-generate-preview";
 
-  // ENHANCED PROMPT FOR "LIP SYNC SIMULATION"
-  // We ask the model to generate a video where the character is actively speaking.
-  // We emphasize "continuous mouth movement" to ensure the loop looks like talking.
-  const prompt = `A photorealistic video portrait of this person speaking directly to the camera. 
-  The subject is engaging in conversation. 
-  The mouth is moving continuously and distinctly, articulating words.
-  The eyes are blinking naturally.
-  The head moves slightly for realism.
-  Cinematic lighting, 4k quality, sharp focus.`;
+  // ENHANCED PROMPT FOR "DID-STYLE LIP SYNC"
+  const prompt = `A professional video portrait of this person speaking.
+  Focus strictly on the face.
+  The mouth is moving continuously and articulately, as if saying: "${scriptPreview.slice(0, 50)}...".
+  The eyes blink naturally. 
+  Head remains relatively steady to ensure a good loop.
+  High fidelity, realistic skin texture, 4k resolution.`;
 
   let operation = await ai.models.generateVideos({
     model,
