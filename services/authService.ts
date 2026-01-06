@@ -1,131 +1,131 @@
 
-import { User, Transaction } from '../types';
+import { 
+  signInWithEmailAndPassword, 
+  createUserWithEmailAndPassword, 
+  signOut, 
+  onAuthStateChanged,
+  User as FirebaseUser 
+} from 'firebase/auth';
+import { 
+  doc, 
+  getDoc, 
+  setDoc, 
+  updateDoc, 
+  increment 
+} from 'firebase/firestore';
+import { auth, db } from './firebase';
+import { User } from '../types';
 import { saveTransaction } from './db';
 
-const USERS_KEY = 'ga_users';
-const SESSION_KEY = 'ga_session_user';
+const USER_COLLECTION = 'users';
 
-export const register = (username: string, password: string): User => {
-  const usersStr = localStorage.getItem(USERS_KEY);
-  const users: User[] = usersStr ? JSON.parse(usersStr) : [];
+let cachedUser: User | null = null;
 
-  if (users.find(u => u.username.toLowerCase() === username.toLowerCase())) {
-    throw new Error("Username already taken");
-  }
+export const register = async (email: string, password: string, username: string): Promise<User> => {
+  // Step 1: Create the auth account
+  const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+  const firebaseUser = userCredential.user;
+
+  // Role logic: email containing "admin" or matching specific address
+  const role = (email.toLowerCase().includes('admin') || email.toLowerCase() === 'admin@genavatar.com') ? 'admin' : 'user';
 
   const newUser: User = {
-    id: crypto.randomUUID(),
+    id: firebaseUser.uid,
     username,
-    passwordHash: btoa(password),
-    credits: 20,
+    email: firebaseUser.email || email,
+    credits: role === 'admin' ? 999999 : 20,
+    role,
     createdAt: Date.now()
   };
 
-  users.push(newUser);
-  localStorage.setItem(USERS_KEY, JSON.stringify(users));
-  localStorage.setItem(SESSION_KEY, JSON.stringify(newUser));
-  
-  // Log welcome bonus
-  saveTransaction({
-    id: crypto.randomUUID(),
-    userId: newUser.id,
-    type: 'credit',
-    amount: 20,
-    description: 'Welcome Bonus',
-    timestamp: Date.now()
-  });
+  // Step 2: Parallelize DB writes to speed up signup significantly
+  await Promise.all([
+    setDoc(doc(db, USER_COLLECTION, newUser.id), newUser),
+    saveTransaction({
+      id: crypto.randomUUID(),
+      userId: newUser.id,
+      type: 'credit',
+      amount: newUser.credits,
+      description: 'Initial Balance',
+      timestamp: Date.now()
+    })
+  ]);
 
+  cachedUser = newUser;
   return newUser;
 };
 
-export const login = (username: string, password: string): User => {
-  const usersStr = localStorage.getItem(USERS_KEY);
-  const users: User[] = usersStr ? JSON.parse(usersStr) : [];
-
-  const user = users.find(u => 
-    u.username.toLowerCase() === username.toLowerCase() && 
-    u.passwordHash === btoa(password)
-  );
-
-  if (!user) {
-    throw new Error("Invalid username or password");
+export const login = async (email: string, password: string): Promise<User> => {
+  const userCredential = await signInWithEmailAndPassword(auth, email, password);
+  const firebaseUser = userCredential.user;
+  
+  const userDoc = await getDoc(doc(db, USER_COLLECTION, firebaseUser.uid));
+  if (!userDoc.exists()) {
+    throw new Error("User profile not found in database.");
   }
 
-  if (user.credits === undefined) {
-    user.credits = 20;
-    saveUserUpdate(user);
-  }
-
-  localStorage.setItem(SESSION_KEY, JSON.stringify(user));
-  return user;
+  const userData = userDoc.data() as User;
+  cachedUser = userData;
+  return userData;
 };
 
-export const logout = () => {
-  localStorage.removeItem(SESSION_KEY);
+export const logout = async () => {
+  cachedUser = null;
+  await signOut(auth);
 };
 
 export const getCurrentUser = (): User | null => {
-  const sessionStr = localStorage.getItem(SESSION_KEY);
-  if (!sessionStr) return null;
-  
-  const user = JSON.parse(sessionStr);
-  const usersStr = localStorage.getItem(USERS_KEY);
-  const users: User[] = usersStr ? JSON.parse(usersStr) : [];
-  const dbUser = users.find(u => u.id === user.id);
-  
-  return dbUser || user;
+  return cachedUser;
 };
 
-const saveUserUpdate = (updatedUser: User) => {
-  const usersStr = localStorage.getItem(USERS_KEY);
-  const users: User[] = usersStr ? JSON.parse(usersStr) : [];
-  
-  const index = users.findIndex(u => u.id === updatedUser.id);
-  if (index !== -1) {
-    users[index] = updatedUser;
-    localStorage.setItem(USERS_KEY, JSON.stringify(users));
-    localStorage.setItem(SESSION_KEY, JSON.stringify(updatedUser));
-  }
+export const observeAuthState = (callback: (user: User | null) => void) => {
+  return onAuthStateChanged(auth, async (firebaseUser) => {
+    if (firebaseUser) {
+      const userDoc = await getDoc(doc(db, USER_COLLECTION, firebaseUser.uid));
+      if (userDoc.exists()) {
+        cachedUser = userDoc.data() as User;
+        callback(cachedUser);
+      } else {
+        cachedUser = null;
+        callback(null);
+      }
+    } else {
+      cachedUser = null;
+      callback(null);
+    }
+  });
 };
 
-export const deductCredits = (userId: string, amount: number): User => {
-  const user = getCurrentUser();
-  if (!user || user.id !== userId) throw new Error("User not found");
+export const deductCredits = async (userId: string, amount: number): Promise<void> => {
+  if (cachedUser?.role === 'admin') return; // Admins don't pay
   
-  if (user.credits < amount) throw new Error("Insufficient credits");
+  const userRef = doc(db, USER_COLLECTION, userId);
+  await updateDoc(userRef, {
+    credits: increment(-amount)
+  });
   
-  const updatedUser = { ...user, credits: user.credits - amount };
-  saveUserUpdate(updatedUser);
-  
-  // Log transaction asynchronously
-  saveTransaction({
+  await saveTransaction({
     id: crypto.randomUUID(),
-    userId: user.id,
+    userId: userId,
     type: 'debit',
     amount: amount,
-    description: 'Generated Video Avatar',
+    description: 'Generated Video Dubbing',
     timestamp: Date.now()
   });
-
-  return updatedUser;
 };
 
-export const addCredits = (userId: string, amount: number): User => {
-  const user = getCurrentUser();
-  if (!user || user.id !== userId) throw new Error("User not found");
-  
-  const updatedUser = { ...user, credits: user.credits + amount };
-  saveUserUpdate(updatedUser);
+export const addCredits = async (userId: string, amount: number): Promise<void> => {
+  const userRef = doc(db, USER_COLLECTION, userId);
+  await updateDoc(userRef, {
+    credits: increment(amount)
+  });
 
-  // Log transaction asynchronously
-  saveTransaction({
+  await saveTransaction({
     id: crypto.randomUUID(),
-    userId: user.id,
+    userId: userId,
     type: 'credit',
     amount: amount,
     description: 'Purchased Credits',
     timestamp: Date.now()
   });
-
-  return updatedUser;
 };

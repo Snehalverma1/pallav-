@@ -12,22 +12,22 @@ export enum VoiceName {
   Zephyr = 'Zephyr',
 }
 
-export interface GenerationConfig {
-  text: string;
-  voice: VoiceName;
-  avatar: AvatarData | null;
-}
-
-export interface GeneratedContent {
-  audioBuffer: AudioBuffer | null;
-  videoUrl: string | null;
+export interface Actor {
+  id: string;
+  name: string;
+  avatarBase64: string; 
+  avatarMimeType: string;
+  videoUrl?: string;    
+  category: string;
+  createdAt: number;
 }
 
 export interface User {
   id: string;
   username: string;
-  passwordHash: string; // In a real app, this would be a secure hash. Here it's a simulation.
-  credits: number; // Added credit balance
+  email: string;
+  credits: number;
+  role: 'admin' | 'user';
   createdAt: number;
 }
 
@@ -42,26 +42,28 @@ export interface Transaction {
 
 export interface HistoryItem {
   id: string;
-  userId: string; // Link history to specific user
+  userId: string;
   timestamp: number;
   text: string;
   voice: VoiceName;
-  avatarPreview: string; // small base64 for thumbnail
-  avatarMimeType: string; // Saved to allow reusing the avatar
-  videoBlob: Blob;
-  audioRawData: Uint8Array; // Raw PCM data to recreate AudioBuffer
+  actorName?: string;
+  avatarPreview: string; 
+  avatarMimeType: string;
+  videoUrl: string; 
+  audioUrl: string; 
 }
 
 export enum AppState {
   AUTH = 'AUTH',
-  API_CHECK = 'API_CHECK',
-  INPUT = 'INPUT',
+  DASHBOARD = 'DASHBOARD',
+  ADMIN = 'ADMIN',
+  RECORDING = 'RECORDING',
   GENERATING = 'GENERATING',
   RESULT = 'RESULT',
   ERROR = 'ERROR',
+  LOADING = 'LOADING'
 }
 
-// Global declaration for the AI Studio key selection
 declare global {
   interface AIStudio {
     hasSelectedApiKey: () => Promise<boolean>;
